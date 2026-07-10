@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual Environment
+.venv/
+venv/
+
+# VS Code
+.vscode/
+
+# PyCharm
+.idea/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Python cache
+.pytest_cache/
+
+# Dataset
+data/raw/
+
+# Logs
+*.log
+
+# Virtual environment
+.venv/
+
+# Dataset
+data/raw/
+data/split/
+data/processed/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# VS Code
+.vscode/
+.idea/
