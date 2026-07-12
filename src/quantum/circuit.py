@@ -1,5 +1,6 @@
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import Statevector
+import numpy as np
 
 
 class QuantumCircuitSimulator:
@@ -10,15 +11,19 @@ class QuantumCircuitSimulator:
 
         qc = QuantumCircuit(n_qubits)
 
-        # Angle Encoding
         for i, theta in enumerate(angles):
-            qc.ry(theta, i)
 
-        # Entanglement
+            qc.ry(theta, i)
+            qc.rz(theta / 2, i)
+
         for i in range(n_qubits - 1):
             qc.cx(i, i + 1)
 
-        # Get quantum state
+        if n_qubits > 2:
+            qc.cx(n_qubits - 1, 0)
+
         state = Statevector.from_instruction(qc)
 
-        return state.data.real, qc
+        statevector = np.real(state.data)
+
+        return statevector, qc

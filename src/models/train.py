@@ -1,5 +1,6 @@
 import torch
 import torch.optim as optim
+from torch.optim.lr_scheduler import CosineAnnealingLR
 
 from configs.config import (
     DEVICE,
@@ -19,12 +20,20 @@ from src.preprocessing.data_loader import (
 def main():
 
     model = HybridModel().to(DEVICE)
+
     criterion = get_loss_function()
 
     optimizer = optim.AdamW(
         model.parameters(),
         lr=LEARNING_RATE,
         weight_decay=1e-4
+    )
+
+    # Cosine Learning Rate Scheduler
+    scheduler = CosineAnnealingLR(
+        optimizer,
+        T_max=EPOCHS,
+        eta_min=1e-6
     )
 
     trainer = Trainer(
@@ -37,6 +46,8 @@ def main():
     )
 
     best_acc = 0
+    patience = 5
+    trigger = 0
 
     for epoch in range(EPOCHS):
 
@@ -48,6 +59,11 @@ def main():
 
         val_loss, val_metrics = trainer.validate()
 
+        scheduler.step()
+
+        current_lr = optimizer.param_groups[0]["lr"]
+
+        print(f"Learning Rate : {current_lr:.8f}")
         print(f"Train Loss : {train_loss:.4f}")
         print(f"Val Loss   : {val_loss:.4f}")
 
@@ -60,6 +76,7 @@ def main():
         if val_metrics["accuracy"] > best_acc:
 
             best_acc = val_metrics["accuracy"]
+            trigger = 0
 
             torch.save(
                 model.state_dict(),
@@ -67,6 +84,17 @@ def main():
             )
 
             print("\n✅ Best Model Saved\n")
+
+        else:
+
+            trigger += 1
+
+            print(f"EarlyStopping Counter : {trigger}/{patience}")
+
+            if trigger >= patience:
+
+                print("\n🛑 Early Stopping Triggered")
+                break
 
 
 if __name__ == "__main__":

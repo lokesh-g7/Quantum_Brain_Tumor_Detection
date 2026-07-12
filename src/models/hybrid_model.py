@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+import numpy as np
 
 from src.models.feature_extractor import FeatureExtractor
 from src.quantum.quantum_pipeline import QuantumPipeline
@@ -9,6 +10,7 @@ class HybridModel(nn.Module):
 
     def __init__(self, num_classes=4):
 
+        
         super().__init__()
 
         self.extractor = FeatureExtractor()
@@ -20,6 +22,19 @@ class HybridModel(nn.Module):
         )
 
         self.quantum = QuantumPipeline()
+
+        self.feature_attention = nn.Sequential(
+
+        nn.Linear(
+            1280 + 16,
+            1280 + 16
+        ),
+
+        nn.ReLU(),
+
+        nn.Sigmoid()
+
+    )
 
 
         self.classifier = nn.Sequential(
@@ -74,20 +89,22 @@ class HybridModel(nn.Module):
             )
 
 
-        quantum_features=torch.tensor(
-            quantum_features,
-            dtype=torch.float32,
-            device=x.device
-        )
 
+        quantum_features = torch.from_numpy(
+            np.array(quantum_features, dtype=np.float32)
+        ).to(x.device)
 
-        fused=torch.cat(
+        fused = torch.cat(
             [
                 features,
                 quantum_features
             ],
             dim=1
         )
+
+        attention = self.feature_attention(fused)
+
+        fused = fused * attention
 
 
         output=self.classifier(fused)

@@ -1,5 +1,7 @@
 import torch
 from tqdm import tqdm
+from torch.cuda.amp import autocast, GradScaler
+
 from src.evaluation.metrics import calculate_metrics
 
 
@@ -21,6 +23,9 @@ class Trainer:
         self.optimizer = optimizer
         self.device = device
 
+        # Automatic Mixed Precision
+        self.scaler = GradScaler(enabled=(device == "cuda"))
+
     def train_one_epoch(self):
 
         self.model.train()
@@ -34,24 +39,27 @@ class Trainer:
 
         for images, labels in loop:
 
-            images = images.to(self.device)
-            labels = labels.to(self.device)
+            images = images.to(self.device, non_blocking=True)
+            labels = labels.to(self.device, non_blocking=True)
 
-            self.optimizer.zero_grad()
+            self.optimizer.zero_grad(set_to_none=True)
 
-            outputs = self.model(images)
+            with autocast(enabled=(self.device == "cuda")):
 
-            loss = self.criterion(outputs, labels)
+                outputs = self.model(images)
 
-            loss.backward()
+                loss = self.criterion(outputs, labels)
 
-# Gradient Clipping
+            self.scaler.scale(loss).backward()
+
             torch.nn.utils.clip_grad_norm_(
-            self.model.parameters(),
-            max_norm=1.0
-)
+                self.model.parameters(),
+                max_norm=1.0
+            )
 
-            self.optimizer.step()
+            self.scaler.step(self.optimizer)
+
+            self.scaler.update()
 
             running_loss += loss.item()
 
@@ -79,12 +87,14 @@ class Trainer:
 
             for images, labels in self.val_loader:
 
-                images = images.to(self.device)
-                labels = labels.to(self.device)
+                images = images.to(self.device, non_blocking=True)
+                labels = labels.to(self.device, non_blocking=True)
 
-                outputs = self.model(images)
+                with autocast(enabled=(self.device == "cuda")):
 
-                loss = self.criterion(outputs, labels)
+                    outputs = self.model(images)
+
+                    loss = self.criterion(outputs, labels)
 
                 running_loss += loss.item()
 
